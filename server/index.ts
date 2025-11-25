@@ -781,7 +781,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/upload")
+        import("./routes/upload")
           .then((m) => m.uploadFile(req, res).catch(next))
           .catch(next);
       },
@@ -791,7 +791,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/upload")
+        import("./routes/upload")
           .then((m) => m.listUploads(req, res).catch(next))
           .catch(next);
       },
@@ -801,7 +801,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/upload")
+        import("./routes/upload")
           .then((m) => m.deleteUpload(req, res).catch(next))
           .catch(next);
       },
@@ -810,12 +810,12 @@ export function createServer() {
 
   // Public orders
   app.post("/api/orders", (req, res, next) => {
-    require("./routes/orders")
+    import("./routes/orders")
       .then((m) => m.createOrder(req, res).catch(next))
       .catch(next);
   });
   app.get("/api/orders", (req, res, next) => {
-    require("./routes/orders")
+    import("./routes/orders")
       .then((m) => m.listOrdersPublic(req, res).catch(next))
       .catch(next);
   });
