@@ -246,7 +246,7 @@ CREATE TABLE "new_Employee" (
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "Employee_managerId_fkey" FOREIGN KEY ("managerId") REFERENCES "Employee" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-INSERT INTO "new_Employee" ("address", "bankAccount", "bankName", "createdAt", "currency", "department", "email", "firstName", "gender", "id", "lastName", "nationality", "position", "updatedAt") SELECT "address", "bankAccount", "bankName", "createdAt", "currency", "department", "email", "firstName", "gender", "id", "lastName", "nationality", "position", "updatedAt" FROM "Employee";
+INSERT INTO "new_Employee" ("address", "bankAccount", "bankName", "createdAt", "currency", "department", "email", "firstName", "gender", "id", "lastName", "nationality", "position", "updatedAt", "personalCode", "baseSalary", "employmentType", "startDate") SELECT "address", "bankAccount", "bankName", "createdAt", "currency", "department", "email", "firstName", "gender", "id", "lastName", "nationality", "position", "updatedAt", COALESCE("id", 'EMP-' || substr(hex(randomblob(8)),1,8)), 50000, 'full-time', datetime('now') FROM "Employee";
 DROP TABLE "Employee";
 ALTER TABLE "new_Employee" RENAME TO "Employee";
 CREATE UNIQUE INDEX "Employee_personalCode_key" ON "Employee"("personalCode");
