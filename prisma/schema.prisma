@@ -1,0 +1,1217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ================================
+// 1. مدیریت سازمانی (Core Management)
+// ================================
+
+model User {
+  id                String   @id @default(uuid())
+  username          String   @unique
+  password          String
+  email             String   @unique
+  fullName          String
+  phone             String?
+  avatar            String?
+  role              String   @default("user")
+  department        String?
+  position          String?
+  isActive          Boolean  @default(true)
+  lastLogin         DateTime?
+  mfaEnabled        Boolean  @default(false)
+  mfaSecret         String?
+  permissions       UserPermission[]
+  activities        ActivityLog[]
+  tickets           SupportTicket[]
+  assignments       WorkflowTask[]
+  documents         UserDocument[]
+  notifications     Notification[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  permissions String?  // JSON string
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model UserPermission {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String
+  grantedAt DateTime @default(now())
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  parent      String?
+  description String?
+  manager     String?
+  createdAt   DateTime @default(now())
+}
+
+model WorkflowProcess {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  steps       WorkflowStep[]
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+}
+
+model WorkflowStep {
+  id          String   @id @default(uuid())
+  processId   String
+  process     WorkflowProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+  stepNumber  Int
+  name        String
+  description String?
+  approvers   String?  // JSON string of user IDs
+  conditions  String?  // JSON conditions
+  tasks       WorkflowTask[]
+  createdAt   DateTime @default(now())
+}
+
+model WorkflowTask {
+  id        String   @id @default(uuid())
+  stepId    String
+  step      WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  assignee  String
+  user      User     @relation(fields: [assignee], references: [id])
+  reference String
+  status    String   @default("pending")
+  dueDate   DateTime?
+  comments  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  filePath    String
+  fileSize    Int
+  fileType    String
+  version     Int      @default(1)
+  category    String
+  tags        String?  // JSON string
+  accessLevel String   @default("private")
+  owner       String?
+  userDocs    UserDocument[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserDocument {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  docId     String
+  document  Document @relation(fields: [docId], references: [id], onDelete: Cascade)
+  access    String   @default("view")
+  sharedAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  icon      String?
+  link      String?
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  entity    String
+  entityId  String
+  changes   String?  // JSON
+  ipAddress String?
+  userAgent String?
+  status    String   @default("success")
+  createdAt DateTime @default(now())
+}
+
+// ================================
+// 2. حسابداری و مالی (Accounting & Finance)
+// ================================
+
+model ChartOfAccounts {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  type      String
+  category  String
+  balance   Int      @default(0)
+  currency  String   @default("IRR")
+  parent    String?
+  entries   JournalEntry[]
+  createdAt DateTime @default(now())
+}
+
+model JournalEntry {
+  id        String   @id @default(uuid())
+  entryNumber String @unique
+  entryDate DateTime
+  description String
+  type      String
+  debit     Int      @default(0)
+  credit    Int      @default(0)
+  accountId String
+  account   ChartOfAccounts @relation(fields: [accountId], references: [id])
+  reference String?
+  memo      String?
+  status    String   @default("draft")
+  postedBy  String?
+  reversedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Invoice {
+  id          String   @id @default(uuid())
+  invoiceNumber String @unique
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  issueDate   DateTime
+  dueDate     DateTime
+  items       InvoiceLineItem[]
+  subtotal    Int
+  tax         Int
+  discount    Int
+  total       Int
+  currency    String   @default("IRR")
+  status      String   @default("draft")
+  notes       String?
+  attachments String?  // JSON string
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InvoiceLineItem {
+  id        String   @id @default(uuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  unitPrice Int
+  discount  Int      @default(0)
+  tax       Int      @default(0)
+  amount    Int
+  description String?
+}
+
+model PurchaseInvoice {
+  id          String   @id @default(uuid())
+  poNumber    String   @unique
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  invoiceDate DateTime
+  dueDate     DateTime
+  items       PurchaseLineItem[]
+  subtotal    Int
+  tax         Int
+  discount    Int
+  total       Int
+  currency    String   @default("IRR")
+  status      String   @default("draft")
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PurchaseLineItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  invoice     PurchaseInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   String
+  quantity    Int
+  unitPrice   Int
+  tax         Int      @default(0)
+  amount      Int
+  description String?
+}
+
+model FixedAsset {
+  id          String   @id @default(uuid())
+  assetCode   String   @unique
+  name        String
+  category    String
+  purchaseDate DateTime
+  purchaseCost Int
+  currentValue Int
+  location    String?
+  serialNumber String?
+  status      String   @default("active")
+  depreciationMonths Int @default(60)
+  monthlyDepreciation Int @default(0)
+  totalDepreciation Int @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Budget {
+  id          String   @id @default(uuid())
+  name        String
+  year        Int
+  department  String?
+  items       BudgetLine[]
+  totalAmount Int
+  status      String   @default("draft")
+  createdBy   String?
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+}
+
+model BudgetLine {
+  id        String   @id @default(uuid())
+  budgetId  String
+  budget    Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  accountId String
+  amount    Int
+  spent     Int      @default(0)
+  month     Int?
+}
+
+// ================================
+// 3. خزانه‌داری (Treasury)
+// ================================
+
+model BankAccount {
+  id            String   @id @default(uuid())
+  accountName   String
+  accountNumber String   @unique
+  bankName      String
+  currency      String   @default("IRR")
+  balance       Int      @default(0)
+  accountType   String
+  status        String   @default("active")
+  checks        Check[]
+  reconciliations BankReconciliation[]
+  createdAt     DateTime @default(now())
+}
+
+model Check {
+  id          String   @id @default(uuid())
+  checkNumber String   @unique
+  bankAccountId String
+  bankAccount BankAccount @relation(fields: [bankAccountId], references: [id])
+  amount      Int
+  payee       String
+  issueDate   DateTime
+  dueDate     DateTime
+  status      String   @default("issued")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BankReconciliation {
+  id              String   @id @default(uuid())
+  bankAccountId   String
+  bankAccount     BankAccount @relation(fields: [bankAccountId], references: [id])
+  reconciliationDate DateTime
+  bankBalance     Int
+  bookBalance     Int
+  difference      Int
+  status          String   @default("pending")
+  notes           String?
+  createdAt       DateTime @default(now())
+}
+
+model CashFlow {
+  id          String   @id @default(uuid())
+  transactionDate DateTime
+  type        String
+  amount      Int
+  category    String
+  description String
+  paymentMethod String
+  reference   String?
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+}
+
+// ================================
+// 4. فروش و بازاریابی (Sales & Marketing)
+// ================================
+
+model Customer {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  type        String
+  email       String?
+  phone       String?
+  address     String?
+  city        String?
+  state       String?
+  country     String?
+  postalCode  String?
+  taxId       String?
+  credit      Int      @default(0)
+  creditLimit Int      @default(0)
+  category    String?
+  invoices    Invoice[]
+  orders      SalesOrder[]
+  contracts   Contract[]
+  interactions CustomerInteraction[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CustomerInteraction {
+  id          String   @id @default(uuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type        String
+  subject     String
+  description String
+  nextAction  String?
+  dueDate     DateTime?
+  owner       String?
+  createdAt   DateTime @default(now())
+}
+
+model SalesOrder {
+  id          String   @id @default(uuid())
+  orderNumber String   @unique
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  orderDate   DateTime
+  dueDate     DateTime?
+  items       SalesOrderLine[]
+  subtotal    Int
+  tax         Int
+  discount    Int
+  total       Int
+  currency    String   @default("IRR")
+  status      String   @default("draft")
+  shippingAddress String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SalesOrderLine {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  unitPrice Int
+  discount  Int      @default(0)
+  tax       Int      @default(0)
+  amount    Int
+}
+
+model Contract {
+  id          String   @id @default(uuid())
+  contractNumber String @unique
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  value       Int
+  currency    String   @default("IRR")
+  status      String   @default("active")
+  autoRenew   Boolean  @default(false)
+  terms       String?
+  attachments String?  // JSON string
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PricingList {
+  id          String   @id @default(uuid())
+  name        String
+  validFrom   DateTime
+  validTo     DateTime?
+  items       PricingItem[]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model PricingItem {
+  id          String   @id @default(uuid())
+  listId      String
+  list        PricingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  productId   String
+  unitPrice   Int
+  currency    String   @default("IRR")
+  minQuantity Int      @default(1)
+  discount    Int      @default(0)
+}
+
+model Campaign {
+  id          String   @id @default(uuid())
+  name        String
+  type        String
+  startDate   DateTime
+  endDate     DateTime?
+  targetGroup String?  // JSON
+  content     String
+  status      String   @default("draft")
+  sentCount   Int      @default(0)
+  openRate    Float    @default(0)
+  clickRate   Float    @default(0)
+  createdAt   DateTime @default(now())
+}
+
+// ================================
+// 5. انبار و لجستیک (Inventory & Logistics)
+// ================================
+
+model Warehouse {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  location    String
+  manager     String?
+  capacity    Int
+  inventory   InventoryItem[]
+  transfers   InventoryTransfer[]
+  createdAt   DateTime @default(now())
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  sku         String?
+  barcode     String?
+  unitPrice   Int
+  costPrice   Int
+  currency    String   @default("IRR")
+  image       String?
+  rating      Float    @default(0)
+  reorderLevel Int     @default(10)
+  shelf       String?
+  items       InventoryItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InventoryItem {
+  id          String   @id @default(uuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  quantity    Int      @default(0)
+  reservedQty Int      @default(0)
+  minLevel    Int      @default(10)
+  maxLevel    Int      @default(1000)
+  lotNumber   String?
+  serialNumber String?
+  expiryDate  DateTime?
+  location    String?
+  lastUpdated DateTime @updatedAt
+
+  @@unique([productId, warehouseId])
+}
+
+model InventoryTransfer {
+  id          String   @id @default(uuid())
+  refNumber   String   @unique
+  fromWarehouse String
+  from        Warehouse @relation(fields: [fromWarehouse], references: [id])
+  toWarehouse String
+  items       InventoryTransferLine[]
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InventoryTransferLine {
+  id        String   @id @default(uuid())
+  transferId String
+  transfer  InventoryTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+}
+
+model Delivery {
+  id            String   @id @default(uuid())
+  trackingNumber String  @unique
+  orderId       String
+  shipper       String
+  driverName    String?
+  vehicleNumber String?
+  origin        String
+  destination   String
+  estimatedDate DateTime?
+  actualDate    DateTime?
+  status        String   @default("pending")
+  notes         String?
+  tracking      DeliveryTracking[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model DeliveryTracking {
+  id          String   @id @default(uuid())
+  deliveryId  String
+  delivery    Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  timestamp   DateTime @default(now())
+  latitude    Float?
+  longitude   Float?
+  location    String
+  status      String
+  notes       String?
+  updatedBy   String?
+}
+
+// ================================
+// 6. خرید و تدارکات (Procurement)
+// ================================
+
+model PurchaseRequest {
+  id          String   @id @default(uuid())
+  requestNumber String @unique
+  department  String
+  requestDate DateTime
+  requiredDate DateTime
+  items       PurchaseRequestLine[]
+  status      String   @default("draft")
+  notes       String?
+  createdBy   String?
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+}
+
+model PurchaseRequestLine {
+  id        String   @id @default(uuid())
+  requestId String
+  request   PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  estimatedCost Int?
+  notes     String?
+}
+
+model PurchaseOrder {
+  id          String   @id @default(uuid())
+  poNumber    String   @unique
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  poDate      DateTime
+  dueDate     DateTime
+  items       PurchaseOrderLine[]
+  subtotal    Int
+  tax         Int
+  discount    Int
+  total       Int
+  currency    String   @default("IRR")
+  status      String   @default("draft")
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PurchaseOrderLine {
+  id        String   @id @default(uuid())
+  poId      String
+  po        PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  unitPrice Int
+  tax       Int      @default(0)
+  amount    Int
+  receivedQty Int   @default(0)
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  city        String?
+  country     String?
+  taxId       String?
+  paymentTerms String?
+  rating      Float    @default(0)
+  category    String?
+  isActive    Boolean  @default(true)
+  orders      PurchaseOrder[]
+  invoices    PurchaseInvoice[]
+  bids        Bid[]
+  createdAt   DateTime @default(now())
+}
+
+model RFQ {
+  id          String   @id @default(uuid())
+  rfqNumber   String   @unique
+  items       RFQLine[]
+  suppliers   String?  // JSON string
+  deadline    DateTime
+  status      String   @default("draft")
+  winner      String?
+  createdAt   DateTime @default(now())
+}
+
+model RFQLine {
+  id        String   @id @default(uuid())
+  rfqId     String
+  rfq       RFQ      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  specifications String?
+}
+
+model Bid {
+  id          String   @id @default(uuid())
+  rfqId       String
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  bidLines    BidLine[]
+  totalPrice  Int
+  currency    String   @default("IRR")
+  validUntil  DateTime
+  status      String   @default("submitted")
+  createdAt   DateTime @default(now())
+}
+
+model BidLine {
+  id        String   @id @default(uuid())
+  bidId     String
+  bid       Bid      @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  unitPrice Int
+  totalPrice Int
+}
+
+// ================================
+// 7. منابع انسانی (HRM)
+// ================================
+
+model Employee {
+  id          String   @id @default(uuid())
+  employeeId  String   @unique
+  firstName   String
+  lastName    String
+  email       String   @unique
+  phone       String?
+  dateOfBirth DateTime?
+  gender      String?
+  nationality String?
+  address     String?
+  department  String
+  position    String
+  manager     String?
+  hireDate    DateTime
+  contractType String
+  status      String   @default("active")
+  salary      Int
+  currency    String   @default("IRR")
+  bankAccount String?
+  bankName    String?
+  attendance  Attendance[]
+  payroll     Payroll[]
+  training    Training[]
+  leaves      Leave[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Attendance {
+  id          String   @id @default(uuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date        DateTime
+  checkIn     DateTime?
+  checkOut    DateTime?
+  status      String   @default("present")
+  leaveType   String?
+  hours       Int      @default(8)
+  notes       String?
+
+  @@unique([employeeId, date])
+}
+
+model Leave {
+  id          String   @id @default(uuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type        String
+  startDate   DateTime
+  endDate     DateTime
+  days        Int
+  reason      String?
+  status      String   @default("pending")
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+}
+
+model Payroll {
+  id          String   @id @default(uuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  period      String
+  baseSalary  Int
+  allowances  Int      @default(0)
+  deductions  Int      @default(0)
+  tax         Int      @default(0)
+  netSalary   Int
+  status      String   @default("draft")
+  paidDate    DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model Training {
+  id          String   @id @default(uuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  name        String
+  provider    String?
+  startDate   DateTime
+  endDate     DateTime
+  duration    Int
+  cost        Int
+  certificate String?
+  status      String   @default("scheduled")
+  createdAt   DateTime @default(now())
+}
+
+// ================================
+// 8. CRM پیشرفته (Advanced CRM)
+// ================================
+
+model SupportTicket {
+  id          String   @id @default(uuid())
+  ticketNumber String  @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  subject     String
+  description String
+  priority    String   @default("medium")
+  category    String
+  status      String   @default("open")
+  assignedTo  String?
+  messages    TicketMessage[]
+  attachments String?  // JSON string
+  resolvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender    String
+  message   String
+  isInternal Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Survey {
+  id          String   @id @default(uuid())
+  title       String
+  questions   SurveyQuestion[]
+  targetGroup String?
+  status      String   @default("draft")
+  responses   SurveyResponse[]
+  createdAt   DateTime @default(now())
+}
+
+model SurveyQuestion {
+  id        String   @id @default(uuid())
+  surveyId  String
+  survey    Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  text      String
+  type      String
+  options   String?  // JSON string
+  order     Int
+}
+
+model SurveyResponse {
+  id        String   @id @default(uuid())
+  surveyId  String
+  survey    Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  respondent String?
+  answers   String
+  createdAt DateTime @default(now())
+}
+
+// ================================
+// 9. هوش تجاری (BI & Analytics)
+// ================================
+
+model Report {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  type        String
+  filters     String?  // JSON
+  columns     String?  // JSON string
+  data        String?  // JSON
+  lastRunDate DateTime?
+  createdBy   String?
+  isPublic    Boolean  @default(false)
+  schedule    String?
+  createdAt   DateTime @default(now())
+}
+
+model Dashboard {
+  id          String   @id @default(uuid())
+  name        String
+  owner       String?
+  widgets     Widget[]
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Widget {
+  id          String   @id @default(uuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  name        String
+  type        String
+  data        String?  // JSON
+  position    Int
+  size        String
+}
+
+// ================================
+// 10. امنیت (Security)
+// ================================
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  changes   String?  // JSON
+  ipAddress String?
+  status    String   @default("success")
+  timestamp DateTime @default(now())
+}
+
+model Backup {
+  id          String   @id @default(uuid())
+  backupDate  DateTime
+  backupSize  Int
+  status      String   @default("completed")
+  location    String
+  createdAt   DateTime @default(now())
+}
+
+// ================================
+// 11. زیرساخت (Infrastructure)
+// ================================
+
+model ApiKey {
+  id        String   @id @default(uuid())
+  name      String
+  key       String   @unique
+  secret    String?
+  createdBy String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model FileStorage {
+  id        String   @id @default(uuid())
+  fileName  String
+  filePath  String
+  fileSize  Int
+  mimeType  String
+  uploadedBy String?
+  createdAt DateTime @default(now())
+}
+
+// ================================
+// Legacy models (E-commerce backward compatibility)
+// ================================
+
+model Category {
+  id       String   @id @default(uuid())
+  name     String   @unique
+  products Product[]
+}
+
+model Order {
+  id          String   @id @default(uuid())
+  orderNumber String   @unique
+  customerId  String?
+  items       OrderItem[]
+  total       Int
+  currency    String   @default("IRR")
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int
+  price     Int
+  subtotal  Int
+}
+
+// ================================
+// 6. منابع انسانی و حقوق (HR & Payroll)
+// ================================
+
+model Employee {
+  id                    String   @id @default(uuid())
+  personalCode          String   @unique
+  firstName             String
+  lastName              String
+  fatherName            String?
+  profileImage          String?
+  gender                String?
+  birthDate             DateTime?
+  maritalStatus         String?
+  nationality           String?
+  nationalId            String?
+  passportNo            String?
+  idIssuePlace          String?
+  primaryPhone          String?
+  emergencyPhone        String?
+  email                 String?
+  organizationEmail     String?
+  state                 String?
+  city                  String?
+  address               String?
+  postalCode            String?
+  emergencyContactName  String?
+  emergencyContactRelation String?
+  emergencyContactPhone String?
+
+  // Job Information
+  position              String
+  department            String
+  managerId             String?
+  manager               Employee? @relation("ManagerOf", fields: [managerId], references: [id])
+  subordinates          Employee[] @relation("ManagerOf")
+  employmentType        String   // تمام‌وقت، پاره‌وقت، پیمانی، پروژه‌ای
+  startDate             DateTime
+  endDate               DateTime?
+  workLocation          String?
+  jobLevel              String?  // Junior، Mid، Senior، Manager
+  salaryGroup           String?
+  shiftPattern          String?
+  workStatus            String   @default("active") // در حال کار، مرخصی، مأموریت
+  jobDescription        String?
+  skills                String?  // JSON
+  lastPromotionDate     DateTime?
+  terminationDate       DateTime?
+  terminationReason     String?
+
+  // Financial Information
+  baseSalary            Int
+  paymentType           String   @default("monthly")
+  currency              String   @default("IRR")
+  bankAccount           String?
+  iban                  String?
+  bankName              String?
+  accountHolderName     String?
+  allowances            String?  // JSON
+  bonusPercentage       Int      @default(0)
+
+  // Insurance & Benefits
+  insuranceType         String?
+  insuranceNumber       String?
+  insuranceStartDate    DateTime?
+  insuranceEndDate      DateTime?
+  insuranceEmployerShare Float?
+  insuranceEmployeeShare Float?
+  dependents            String?  // JSON
+  retirementFund        Boolean  @default(false)
+  incomeTax             Float?
+
+  // Documents & Files
+  documents             EmployeeDocument[]
+
+  // Records
+  attendance            Attendance[]
+  leaves                Leave[]
+  salaries              Salary[]
+  performances          Performance[]
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model EmployeeDocument {
+  id                String   @id @default(uuid())
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  documentType      String   // شناسنامه، کارت ملی، مدرک تحصیلی، رزومه، etc.
+  documentFile      String   // URL/path
+  uploadDate        DateTime @default(now())
+  expiryDate        DateTime?
+  createdAt         DateTime @default(now())
+}
+
+model Attendance {
+  id                String   @id @default(uuid())
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date              DateTime
+  checkInTime       DateTime?
+  checkOutTime      DateTime?
+  workHours         Float    @default(0)
+  overtimeHours     Float    @default(0)
+  status            String   @default("present") // حاضر، غایب، مرخصی، مأموریت، تعطیل
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Leave {
+  id                String   @id @default(uuid())
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType         String   // استحقاقی، بدون حقوق، تولد، فوت، مأموریت
+  startDate         DateTime
+  endDate           DateTime
+  daysRequested     Int
+  approverComments  String?
+  status            String   @default("pending") // pending، approved، rejected
+  approvedBy        String?
+  approvedDate      DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model LeaveBalance {
+  id                String   @id @default(uuid())
+  employeeId        String   @unique
+  year              Int
+  annualAllocation  Int      @default(20)
+  used              Int      @default(0)
+  remaining         Int      @default(20)
+  updatedAt         DateTime @updatedAt
+}
+
+model Salary {
+  id                String   @id @default(uuid())
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  month             Int
+  year              Int
+  baseSalary        Int
+  allowances        String?  // JSON
+  overtimeAmount    Int      @default(0)
+  bonusAmount       Int      @default(0)
+  totalIncome       Int
+  insuranceDeduction Int     @default(0)
+  taxDeduction      Int      @default(0)
+  otherDeductions   String?  // JSON
+  totalDeductions   Int
+  netSalary         Int
+  paymentMethod     String   // انتقال بانکی، چک، نقد
+  paymentDate       DateTime?
+  paymentStatus     String   @default("pending") // pending، paid، returned
+  transactionNo     String?
+  salarySlip        String?  // PDF URL
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model SalaryComponent {
+  id                String   @id @default(uuid())
+  employeeId        String
+  componentType     String   // حقوق پایه، کارانه، اضافه‌کار، پاداش، etc.
+  amount            Int
+  month             Int
+  year              Int
+  description       String?
+  createdAt         DateTime @default(now())
+}
+
+model Performance {
+  id                String   @id @default(uuid())
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewDate        DateTime
+  reviewer          String
+  quality           Int      @default(3) // 1-5
+  creativity        Int      @default(3)
+  teamwork          Int      @default(3)
+  commitment        Int      @default(3)
+  punctuality       Int      @default(3)
+  overallRating     Float    @default(3)
+  comments          String?
+  improvementPlan   String?
+  nextReviewDate    DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Benefit {
+  id                String   @id @default(uuid())
+  name              String
+  description       String?
+  benefitType       String   // مشوق، پاداش، مزایا
+  amount            Int
+  frequency         String   // یک‌بار، ماهانه، سالانه
+  criteria          String?  // JSON
+  employeeBenefits  EmployeeBenefit[]
+  createdAt         DateTime @default(now())
+}
+
+model EmployeeBenefit {
+  id                String   @id @default(uuid())
+  employeeId        String
+  benefitId         String
+  benefit           Benefit  @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  grantDate         DateTime
+  amount            Int
+  status            String   @default("active")
+  createdAt         DateTime @default(now())
+}
+
+model WorkingCalendar {
+  id                String   @id @default(uuid())
+  date              DateTime @unique
+  dayType           String   // کاری، تعطیل رسمی، تعطیل سازمانی
+  description       String?
+  createdAt         DateTime @default(now())
+}
+
+model HRReport {
+  id                String   @id @default(uuid())
+  reportType        String   // turnover، salary، attendance، performance
+  month             Int
+  year              Int
+  data              String   // JSON
+  generatedAt       DateTime @default(now())
+}
