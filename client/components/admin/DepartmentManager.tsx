@@ -214,7 +214,7 @@ export default function DepartmentManager() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium">بخش مادر</label>
+                  <label className="text-sm font-medium">بخ�� مادر</label>
                   <Input
                     value={formData.parent}
                     onChange={(e) =>
@@ -257,7 +257,7 @@ export default function DepartmentManager() {
                   <TableRow key={dept.id}>
                     <TableCell className="text-right">
                       <div className="flex items-center gap-2">
-                        <Organization className="w-4 h-4 text-blue-600" />
+                        <Building2 className="w-4 h-4 text-blue-600" />
                         {dept.name}
                       </div>
                     </TableCell>
