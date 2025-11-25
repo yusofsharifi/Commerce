@@ -371,7 +371,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/adminApi")
+        import("./routes/adminApi")
           .then((m) => m.adminListProducts(req, res).catch(next))
           .catch(next);
       },
@@ -381,7 +381,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/adminApi")
+        import("./routes/adminApi")
           .then((m) => m.adminCreateProduct(req, res).catch(next))
           .catch(next);
       },
@@ -391,7 +391,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/adminApi")
+        import("./routes/adminApi")
           .then((m) => m.adminUpdateProduct(req, res).catch(next))
           .catch(next);
       },
@@ -401,7 +401,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/adminApi")
+        import("./routes/adminApi")
           .then((m) => m.adminDeleteProduct(req, res).catch(next))
           .catch(next);
       },
@@ -412,7 +412,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/adminApi")
+        import("./routes/adminApi")
           .then((m) => m.adminListOrders(req, res).catch(next))
           .catch(next);
       },
@@ -424,7 +424,7 @@ export function createServer() {
       requireAuth,
       requireAdmin,
       (req, res, next) => {
-        require("./routes/orders")
+        import("./routes/orders")
           .then((m) => m.updateOrderStatus(req, res).catch(next))
           .catch(next);
       },
