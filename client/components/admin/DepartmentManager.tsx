@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Edit2, Trash2, Organization } from "lucide-react";
+import { Plus, Edit2, Trash2, Building2 } from "lucide-react";
 
 interface Department {
   id: string;
